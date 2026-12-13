@@ -35,3 +35,19 @@ body.dark .decision-guide-open,body.dark .assessment-status{color:#87f1cf}
 @media(max-width:850px){.decision-guide-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}.decision-guide-inputs button{width:100%}}
 @media(max-width:560px){.decision-guide-inputs,.decision-guide-cards{grid-template-columns:1fr}.assessment-criterion{grid-template-columns:1fr}.decision-guide-icon,.assessment-symbol{width:42px;height:42px;font-size:26px}.assessment-card-actions>.btn{flex:1 1 100%}}
 @media(prefers-reduced-motion:reduce){.decision-guide-open,.assessment-card *{scroll-behavior:auto}}
+
+/* Editable, lesson-specific formative success criteria */
+.assessment-context{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px;margin:18px 0 12px}
+.assessment-context label{display:grid;gap:6px;font-weight:700;align-content:start;min-width:0}
+.assessment-context label:last-child{grid-column:1/-1}
+.assessment-context input,.assessment-context textarea,.assessment-criterion-text textarea{display:block;min-width:0;width:100%;background:var(--paper,#fff);color:var(--ink,#173a3f);border:1px solid var(--line-strong,#b7cbce);border-radius:10px;padding:10px 12px;font:inherit;line-height:1.6;min-height:44px;resize:vertical}
+.assessment-context-actions{display:flex;flex-wrap:wrap;gap:8px}
+.assessment-hint{font-size:13px;line-height:1.7;color:var(--muted);margin:12px 0}
+.assessment-criterion{grid-template-columns:minmax(0,1fr) minmax(125px,170px) 36px;align-items:center}
+.assessment-criterion-text{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start;min-width:0}
+.assessment-criterion-text span{padding-top:8px}
+.assessment-remove{border:1px solid var(--line-strong,#b7cbce);background:var(--paper,#fff);color:var(--ink,#173a3f);font-size:22px;border-radius:8px;height:36px;cursor:pointer}
+.assessment-remove:disabled{opacity:.4;cursor:default}
+.assessment-note-label{margin-top:14px}
+body.dark .assessment-context input,body.dark .assessment-context textarea,body.dark .assessment-criterion-text textarea,body.dark .assessment-remove{background:#173d44;color:#f3fcfa;border-color:#638a8d}
+@media(max-width:650px){.assessment-context{grid-template-columns:1fr}.assessment-context-actions>.btn{flex:1 1 100%}.assessment-criterion{grid-template-columns:minmax(0,1fr) 36px}.assessment-criterion-text{grid-column:1/-1}.assessment-criterion select{grid-column:1}.assessment-remove{grid-column:2}.assessment-criterion-text textarea{font-size:14px}}

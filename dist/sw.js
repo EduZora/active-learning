@@ -3,7 +3,7 @@
  * User-generated lesson plans are stored separately in localStorage and NEVER cached here.
  */
 'use strict';
-const VERSION='9.2.4-continuous-book-reader-20261213';
+const VERSION='9.2.5-adaptable-success-criteria-20261213';
 const CACHE_PREFIX='al101-app-shell-';
 const CACHE_NAME=`${CACHE_PREFIX}v${VERSION}`;
 const CORE=[
@@ -29,7 +29,7 @@ const cacheKeyFor=(request)=>{
 async function preCache(includeQR=false){
   const cache=await caches.open(CACHE_NAME);
   // Keep the app itself atomic even if an optional QR image is missing.
-  await cache.addAll(CORE);
+  await cache.addAll(CORE.map(file=>new Request(new URL(file,ROOT),{cache:'reload'})));
   let qrSaved=0;
   for(let i=0;includeQR&&i<QR_FILES.length;i+=20){
     const outcomes=await Promise.allSettled(QR_FILES.slice(i,i+20).map(async file=>{

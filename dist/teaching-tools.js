@@ -1,56 +1,112 @@
-/* Active Learning Compass — success-criteria assessment card.
- * One opt-in, locally saved checklist per strategy; no personal data fields.
- * Does not modify the old observation histories, favourites or lesson plans.
+/* Active Learning Compass — adaptable formative success criteria (AR/EN).
+ * Local storage only. Legacy example-based assessments are preserved and can be explicitly restored.
  */
 (function(){
  'use strict';
- const KEY='bousla-success-criteria-v1';
- const en=()=>window.BOUSALA_LANG==='en';
+ const KEY='bousla-success-criteria-v2', OLD='bousla-success-criteria-v1', MAX=10;
+ const en=()=>window.BOUSALA_LANG==='en', lang=()=>en()?'en':'ar';
+ const tr=(ar,english)=>en()?english:ar;
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const getAll=()=>{try{const x=JSON.parse(localStorage.getItem(KEY)||'{}');return x&&typeof x==='object'&&!Array.isArray(x)?x:{}}catch{return {}}};
+ const read=key=>{try{const x=JSON.parse(localStorage.getItem(key)||'{}');return x&&typeof x==='object'&&!Array.isArray(x)?x:{}}catch{return {}}};
+ const keyFor=id=>lang()+':'+id;
  const find=id=>(window.STRATEGIES||[]).find(x=>x.id===Number(id));
- const scales=()=>en()?['Not observed','Developing','Met']:['لم يُرصد','قيد التقدم','متحقق'];
- const typeLabel=()=>en()?'Achievement status':'حالة التحقق';
- const records=()=>getAll();
+ const scales=()=>tr(['لم يُرصد','قيد التقدم','متحقق'],['Not observed','Developing','Met']);
+ const categoryCriteria={
+   thinking:['يفسر أو يبرر استجابته باستخدام دليل أو علاقة منطقية ذات صلة، ويراجعها عند الحاجة.','Explains or justifies the response using relevant evidence or logical reasoning, and revises it when needed.'],
+   collab:['يسهم بفكرة ذات صلة، ويستفيد من أفكار زملائه لتطوير ناتج مشترك، ويبيّن فهمه الفردي.','Contributes a relevant idea, uses peers’ ideas to improve a shared product, and demonstrates individual understanding.'],
+   assessment:['يحدد موطن القوة أو الخطأ في استجابته وفق معيار واضح، ويُظهر تحسنًا بعد التغذية الراجعة.','Identifies a strength or error against a clear criterion and demonstrates improvement after feedback.'],
+   movement:['يستخدم المشاركة النشطة لتقديم استجابة ذات صلة بالهدف، ويشرح ما توصل إليه.','Uses active participation to provide an objective-related response and explains the conclusion.'],
+   reading:['يستخلص المعنى من النص أو المصدر ويستشهد بمعلومة ذات صلة تدعم فهمه.','Draws meaning from the text or source and cites relevant information to support understanding.'],
+   organizing:['ينظم المفاهيم أو المعلومات بصورة دقيقة ويوضح العلاقات أو الفكرة الرئيسة.','Organises information accurately and explains relationships or the main idea.'],
+   creativity:['ينتج بدائل أو أفكارًا ذات صلة بالتحدي ويختار أو يطوّر فكرة وفق مبرر واضح.','Produces relevant options or ideas and selects or develops one with a clear rationale.'],
+   writing:['يعبر كتابةً عن فهمه بوضوح وتسلسل، ويُراجع إنتاجه وفق دليل أو تغذية راجعة.','Expresses understanding in clear, coherent writing and revises the work using evidence or feedback.']
+ };
+ const mechanism={
+ thinkpair:['يصوغ فكرة فردية، ويقارنها مع زميله، ثم يشارك خلاصة توضح فهمه.','Forms an individual idea, compares it with a partner’s idea, and shares a conclusion showing understanding.'],
+ groups:['يسجل استجابة فردية، ويقارنها باستجابة الشريك والفريق، ويُسهم في عرض ناتج المجموعة.','Records an individual response, compares it with a partner and group, and contributes to the group product.'],
+ jigsaw:['يشرح الجزء الذي تعلمه في مجموعة الخبراء بدقة، ويربطه بأجزاء زملائه في المجموعة الأصلية.','Accurately explains the expert-group segment and connects it with peers’ segments in the home group.'],
+ detective:['يحدد الخطأ ويصححه مستخدمًا تفسيرًا أو دليلًا يوضح سبب التصحيح.','Identifies and corrects an error, explaining the correction with reasoning or evidence.'],
+ coach:['يشرح خطوات الحل، ويقدم أو يستفيد من تدريب زميله، ثم ينجز استجابة مستقلة.','Explains solution steps, gives or uses peer coaching, and then completes an independent response.'],
+ fishbowl:['يدعم رأيه أثناء الحوار، ويرصد فكرة أو دليلًا من المناقشة ويستفيد منه في استجابته.','Supports a viewpoint in discussion, observes a relevant idea or evidence, and uses it in a response.'],
+ mindmap:['يحدد المفهوم الرئيس، ويربط المفاهيم الفرعية بعلاقات صحيحة يمكن تفسيرها.','Identifies the central concept and links related concepts using accurate, explainable relationships.'],
+ venn:['يميز السمات المشتركة والمختلفة بدقة ويُفسّر نتيجة المقارنة.','Accurately distinguishes shared and different attributes and interprets the comparison.'],
+ burst:['يقترح أفكارًا متنوعة دون نقد مبكر، ثم يصنفها ويختار المناسب منها وفق معيار.','Suggests varied ideas without premature criticism, then classifies and selects ideas using a criterion.'],
+ predict:['يسجل توقعًا مبررًا، ويقارنه بالمعلومة أو الملاحظة، ويعدل تفسيره عند الحاجة.','Records a justified prediction, compares it with information or observations, and revises the explanation as needed.'],
+ argue:['يربط ادعاءه بدليل ذي صلة، ويستجيب لحجة بديلة، ويُراجع استنتاجه.','Connects a claim with relevant evidence, responds to an alternative argument, and revises the conclusion.'],
+ compare:['يحدد أوجه الشبه والاختلاف، ويستخلص علاقة أو قاعدة، ويختبرها في حالة أخرى.','Identifies similarities and differences, derives a relationship or rule, and tests it on another case.'],
+ design:['يقترح نموذجًا يراعي القيود، ويختبره وفق معيار محدد، ويبرر التحسينات.','Proposes a model that respects constraints, tests it against a criterion, and justifies improvements.'],
+ vote:['يقدم استجابة فردية، ويبررها، ويبيّن أثر مناقشة الأقران في تفسيره النهائي.','Gives an individual response, justifies it, and explains how peer discussion affected the final reasoning.'],
+ sort:['يصنف العناصر وفق قاعدة واضحة ويبرر الحالات التي تحتاج إلى تفسير.','Sorts items using a clear rule and justifies cases that require explanation.'],
+ frayer:['يحدد معنى المفهوم وخصائصه، ويميّز أمثلته من غير أمثلته بدقة.','Defines a concept and its attributes, accurately distinguishing examples from non-examples.'],
+ minute:['يقدم استجابة موجزة مرتبطة بالهدف تكشف فهمه أو نقطة تحتاج إلى دعم.','Provides a concise objective-related response that reveals understanding or an area needing support.'],
+ gap:['يستكمل المعلومات الناقصة بأسئلة واضحة ويتحقق من دقة النتيجة.','Completes missing information through clear questions and checks the accuracy of the result.'],
+ case:['يحلل معطيات الحالة ويختار استجابة مناسبة مع تبريرها.','Analyses case information and selects a suitable, justified response.'],
+ why:['يحدد السبب أو الأسباب ويميز السبب المدعوم بالدليل من الافتراض.','Identifies causes and distinguishes evidence-supported causes from assumptions.'],
+ cause:['يربط السبب بالنتيجة بعلاقة مبررة ويميزها من مجرد التزامن.','Links cause and effect with justified reasoning and distinguishes it from mere coincidence.'],
+ explain:['يشرح سبب الخطوة أو الفكرة بأسلوبه، ويكشف فهمه في تطبيق جديد.','Explains the reason for a step or idea in their own words and demonstrates understanding in a new application.'],
+ reading:['يحدد الفكرة أو المعلومة المطلوبة ويشرحها مستندًا إلى دليل من النص.','Identifies the required idea or information and explains it using textual evidence.'],
+ peer:['يطبق معيارًا واضحًا على عمله أو عمل زميله ويقترح تصحيحًا قابلًا للتنفيذ.','Applies a clear criterion to their own or a peer’s work and suggests an actionable correction.'],
+ feedback:['يستفيد من تغذية راجعة مرتبطة بالمعيار لإجراء تحسين يمكن ملاحظته.','Uses criterion-linked feedback to make an observable improvement.'],
+ timeline:['يرتب الأحداث أو الخطوات وفق قاعدة صحيحة ويشرح سبب الترتيب.','Orders events or steps using an accurate rule and explains the ordering.'],
+ debate:['يعرض موقفًا مدعومًا بالدليل ويستمع لموقف بديل ويصوغ خلاصة مبررة.','Presents an evidence-supported position, considers an alternative position, and forms a justified synthesis.'],
+ problem:['يحدد عناصر المشكلة وما يحتاج إلى معرفته، ويقدم حلًا مبررًا قابلًا للفحص.','Identifies the problem and learning needs, then proposes a justified, reviewable solution.'],
+ refute:['يحدد التصور البديل ويفسره أو يصححه بدليل ثم يطبق الفهم الجديد.','Identifies an alternative conception, explains or corrects it with evidence, and applies the revised understanding.'],
+ mastery:['يطبق المعيار في محاولة مستقلة، ويعالج الفجوة، ويعيد التحقق من الإتقان.','Applies the criterion independently, addresses the gap, and checks mastery again.']
+ };
+ const clean=x=>String(x??'').trim().replace(/\s+/g,' ').slice(0,400);
+ const pair=x=>x?.[en()?1:0];
+ function suggest(s,context={}){
+   const objective=clean(context.objective),topic=clean(context.topic),product=clean(context.product);
+   const actual=objective?tr('يحقق هدف الدرس: «'+objective+'»، باستجابة صحيحة يمكن التحقق منها.','Demonstrates the lesson objective: “'+objective+'”, through an accurate, observable response.'):topic?tr('يقدم إجابة أو أداءً دقيقًا مرتبطًا بموضوع «'+topic+'» وهدف الدرس.','Provides an accurate response or performance linked to “'+topic+'” and the lesson objective.'):tr('يقدم استجابة أو أداءً صحيحًا يحقق هدف الدرس الذي حدده المعلم.','Provides an accurate response or performance that meets the teacher’s lesson objective.');
+   const skill=objective.match(/يقارن|مقارنة|compare|distinguish|contrast/i)?tr('يحدد أوجه الشبه والاختلاف أو معايير التمييز المطلوبة في الهدف بدقة، ويستخلص نتيجة مبررة.','Identifies the similarities, differences or distinctions required by the objective accurately and draws a justified conclusion.'):
+     objective.match(/يفسر|يعلل|يبرر|تفسير|تعليل|explain|justify|reason/i)?tr('يقدم تفسيرًا واضحًا يربط النتيجة بالسبب أو الدليل المناسب وفق الهدف.','Provides a clear explanation linking the result to relevant reasons or evidence for the objective.'):
+     objective.match(/يصنف|تصنيف|classify|categor/i)?tr('يصنف العناصر وفق القاعدة المحددة في الهدف، ويبرر اختياراته.','Classifies items using the rule specified in the objective and justifies choices.'):
+     objective.match(/يحسب|يحل|حساب|calculat|solv/i)?tr('يستخدم الطريقة المناسبة، ويعرض خطوات الحل ويتحقق من صحة النتيجة.','Uses the appropriate method, shows solution steps, and checks the result.'):
+     objective.match(/يصمم|ينشئ|ينتج|تصميم|design|creat|construct/i)?tr('ينتج عملًا يطابق المتطلبات المحددة في هدف الدرس، ويبرر القرارات الرئيسة.','Produces work meeting the objective’s stated requirements and justifies key choices.'):null;
+   const category=pair(categoryCriteria[s.visual?.category])||tr('يستخدم المعلومات ذات الصلة ويشرح ما توصل إليه بصورة قابلة للمراجعة.','Uses relevant information and explains the conclusion in a reviewable way.');
+   const stages=(s.steps||[]).map(x=>clean(Array.isArray(x)?x[0]:x?.title)).filter(Boolean);
+   const process=pair(mechanism[s.visual?.layout])||(stages.length?tr('يشارك في مراحل الاستراتيجية («'+stages.join(' ← ')+'») ويبيّن كيف ساعدته على الوصول إلى الناتج.','Participates in the strategy stages (“'+stages.join(' → ')+'”) and explains how they led to the learning product.'):category);
+   const evidence=product?tr('يقدم دليل التعلم المحدد: «'+product+'»، ويكون مكتملًا ودقيقًا وفق متطلبات المهمة.','Provides the specified learning evidence: “'+product+'”, complete and accurate against task requirements.'):tr('يقدم ناتجًا قابلًا للفحص (إجابة، تفسير، أداء أو منتج) مرتبطًا بالهدف ويظهر فهمه الفردي.','Presents observable evidence (response, explanation, performance or product) linked to the objective and showing individual understanding.');
+   return [...new Set([actual,skill||category,process,evidence])].slice(0,MAX);
+ }
+ function row(value='',level=0,index=0){
+   const text=esc(value), labels=scales();
+   return `<div class="assessment-criterion" data-success-row><label class="assessment-criterion-text"><span data-success-number>${index+1}.</span><textarea rows="2" maxlength="400" data-success-criterion aria-label="${tr('معيار النجاح','Success criterion')} ${index+1}" placeholder="${tr('اكتب معيارًا قابلًا للملاحظة','Write an observable criterion')}">${text}</textarea></label><select data-success-level aria-label="${tr('حالة تحقق المعيار','Criterion achievement')} ${index+1}">${labels.map((lab,j)=>`<option value="${j}" ${Number(level)===j?'selected':''}>${lab}</option>`).join('')}</select><button type="button" data-success-remove class="assessment-remove" aria-label="${tr('حذف المعيار','Remove criterion')} ${index+1}">×</button></div>`;
+ }
  function renderAssessment(s){
-   const criteria=s.qualityGuide?.success;
-   if(!Array.isArray(criteria)||!criteria.length)return '';
-   const current=getAll()[String(s.id)],statuses=Array.isArray(current?.levels)?current.levels:[];
-   const labels=scales();
-   return `<section class="assessment-card" data-success-id="${s.id}" aria-label="${en()?'Success-criteria assessment card':'بطاقة تقويم معايير النجاح'}">
-     <div class="assessment-title-row"><div><span class="assessment-eyebrow">${en()?'Practical classroom tool':'أداة صفية عملية'}</span><h3>${en()?'Success-criteria checklist':'بطاقة تقويم معايير النجاح'}</h3><p>${en()?'Mark what you observed; the result stays on this device until you choose to save it.':'حدّد ما لاحظته، ولن تُحفظ النتائج على الجهاز إلا عند الضغط على «حفظ». '}</p></div><span aria-hidden="true" class="assessment-symbol">✓</span></div>
-     <div class="assessment-criteria">${criteria.slice(0,4).map((item,i)=>`<label class="assessment-criterion"><span>${i+1}. ${esc(item)}</span><select data-success-level="${i}" aria-label="${typeLabel()} — ${esc(item)}">${labels.map((label,j)=>`<option value="${j}" ${String(statuses[i]??0)===String(j)?'selected':''}>${label}</option>`).join('')}</select></label>`).join('')}</div>
-     <label class="assessment-note-label">${en()?'Teacher note (optional)':'ملاحظة المعلم (اختياري)'}<textarea rows="2" maxlength="500" data-success-note placeholder="${en()?'What should happen next?':'ما الخطوة التالية بعد التقويم؟'}">${esc(current?.note||'')}</textarea></label>
-     <div class="assessment-card-actions"><button type="button" class="btn primary" data-success-save>${en()?'Save locally':'حفظ على الجهاز'}</button><button type="button" class="btn secondary" data-success-copy>${en()?'Copy assessment':'نسخ ملخص التقويم'}</button><button type="button" class="btn secondary" data-success-clear>${en()?'Clear current choices':'مسح الاختيارات'}</button></div>
-     <p class="assessment-status" data-success-status role="status" aria-live="polite">${current?(en()?'A previous assessment was loaded from this device.':'تم استرجاع آخر بطاقة محفوظة على هذا الجهاز.'):(en()?'No assessment is stored for this strategy.':'لا توجد بطاقة محفوظة لهذه الاستراتيجية.')}</p>
-     <p class="assessment-privacy">${en()?'Local-only checklist. Do not enter students’ full names or sensitive information. This is formative feedback, not a grade.':'بطاقة محلية للاسترشاد والتغذية الراجعة، وليست درجة نهائية. يُرجى عدم إدخال أسماء الطلاب أو بيانات حساسة.'}</p>
-   </section>`;
+   const current=read(KEY)[keyFor(s.id)],legacy=read(OLD)[String(s.id)],context=current?.context||{};
+   const criteria=Array.isArray(current?.criteria)&&current.criteria.length?current.criteria:suggest(s);
+   return `<section class="assessment-card" data-success-id="${s.id}" aria-label="${tr('بطاقة تقويم معايير النجاح','Success-criteria assessment card')}">
+   <div class="assessment-title-row"><div><h3>${tr('بطاقة تقويم معايير النجاح','Success-criteria assessment card')}</h3><p>${tr('معايير قابلة للتكييف لأي درس. اكتب الهدف والناتج المتوقع، ثم عدّل المؤشرات حسب مستوى المتعلمين قبل التقويم.','Adapt the criteria to any lesson. Enter the objective and expected evidence, then edit the indicators for your learners before assessing.')}</p></div><span aria-hidden="true" class="assessment-symbol">✓</span></div>
+   <div class="assessment-context"><label>${tr('موضوع الدرس (اختياري)','Lesson topic (optional)')}<input data-success-topic maxlength="160" value="${esc(context.topic||'')}" placeholder="${tr('اكتب موضوع درسك','Enter your lesson topic')}"></label><label>${tr('هدف التعلم','Learning objective')}<textarea data-success-objective rows="2" maxlength="320" placeholder="${tr('أن يصف المتعلم…','The learner will…')}">${esc(context.objective||'')}</textarea></label><label>${tr('ناتج التعلم أو دليل التحقق (اختياري)','Expected learning evidence (optional)')}<input data-success-product maxlength="200" value="${esc(context.product||'')}" placeholder="${tr('إجابة مبررة، مخطط، تجربة، أداء…','Justified answer, diagram, experiment, performance…')}"></label></div>
+   <div class="assessment-context-actions"><button type="button" class="btn primary" data-success-generate>${tr('اقتراح معايير لهذا الدرس','Suggest criteria for this lesson')}</button><button type="button" class="btn secondary" data-success-planner>${tr('استيراد هدف مخطط الدرس','Use the lesson planner objective')}</button><button type="button" class="btn secondary" data-success-example>${tr('معايير المثال التوضيحي','Use illustrative example criteria')}</button>${legacy&&(!legacy.language||legacy.language===lang())?`<button type="button" class="btn secondary" data-success-legacy>${tr('استرجاع البطاقة السابقة','Restore previous assessment')}</button>`:''}</div>
+   <p class="assessment-hint">${tr('المعايير أدناه مقترحة وليست حصرية؛ يمكنك تعديل النص أو إضافة معيار أو حذفه. الاقتراح الجديد يعيد حالات التحقق.','The criteria are editable suggestions, not a fixed list. Add, edit or remove criteria. A new suggestion resets achievement statuses.')}</p>
+   <div class="assessment-criteria">${criteria.slice(0,MAX).map((v,i)=>row(v,current?.levels?.[i],i)).join('')}</div><button type="button" class="btn secondary" data-success-add>${tr('+ إضافة معيار','+ Add criterion')}</button>
+   <label class="assessment-note-label">${tr('ملاحظة المعلم (اختياري)','Teacher note (optional)')}<textarea rows="2" maxlength="500" data-success-note placeholder="${tr('ما الخطوة التالية بعد التقويم؟','What should happen next?')}">${esc(current?.note||'')}</textarea></label>
+   <div class="assessment-card-actions"><button type="button" class="btn primary" data-success-save>${tr('حفظ على الجهاز','Save locally')}</button><button type="button" class="btn secondary" data-success-copy>${tr('نسخ ملخص التقويم','Copy assessment')}</button><button type="button" class="btn secondary" data-success-clear>${tr('مسح الاختيارات','Clear choices')}</button></div>
+   <p class="assessment-status" data-success-status role="status" aria-live="polite">${current?tr('تم استرجاع آخر بطاقة محفوظة لهذه الاستراتيجية.','Your saved assessment for this strategy was restored.'):tr('معايير مبدئية قابلة للتكييف؛ لا ترتبط بمثال محدد.','Initial adaptable criteria; not tied to a particular example.')}</p>
+   <p class="assessment-privacy">${tr('بطاقة محلية للتقويم التكويني، وليست درجة نهائية. يُرجى عدم إدخال أسماء الطلاب أو بيانات حساسة.','Local formative assessment, not a final grade. Do not enter students’ names or sensitive information.')}</p></section>`;
  }
- function capture(box){
-   const id=Number(box.dataset.successId),s=find(id);if(!s)return null;
-   return {id,criteria:(s.qualityGuide?.success||[]).slice(0,4),levels:[...box.querySelectorAll('[data-success-level]')].map(x=>Number(x.value)),note:(box.querySelector('[data-success-note]')?.value||'').slice(0,500),language:en()?'en':'ar',recordedAt:new Date().toISOString()};
- }
- function textSummary(box){
-   const x=capture(box),s=find(x?.id);if(!x||!s)return '';
-   const labels=scales();return `${s.name}\n${en()?'Success-criteria assessment':'بطاقة تقويم معايير النجاح'}\n${x.criteria.map((v,i)=>`${i+1}. ${v}: ${labels[x.levels[i]]||labels[0]}`).join('\n')}\n${x.note?(en()?'Note: ':'ملاحظة: ')+x.note+'\n':''}${en()?'Formative guidance; adapt to the lesson.':'تقويم تكويني إرشادي قابل للتكييف.'}`;
- }
- async function copyText(value){
-  if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(value);return true}catch{}}
-  const ta=document.createElement('textarea');ta.value=value;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch{}ta.remove();return ok;
- }
+ function context(box){return {topic:clean(box.querySelector('[data-success-topic]').value),objective:clean(box.querySelector('[data-success-objective]').value),product:clean(box.querySelector('[data-success-product]').value)}}
+ function capture(box){const id=Number(box.dataset.successId);if(!find(id))return null;const entries=[...box.querySelectorAll('[data-success-row]')].map(r=>({text:clean(r.querySelector('[data-success-criterion]').value),level:Number(r.querySelector('[data-success-level]').value)})).filter(r=>r.text);return {id,context:context(box),criteria:entries.map(r=>r.text),levels:entries.map(r=>r.level),note:box.querySelector('[data-success-note]').value.slice(0,500),language:lang(),recordedAt:new Date().toISOString()}}
+ function renumber(box){const rows=[...box.querySelectorAll('[data-success-row]')];rows.forEach((r,i)=>{r.querySelector('[data-success-number]').textContent=(i+1)+'.';r.querySelector('[data-success-criterion]').setAttribute('aria-label',tr('معيار النجاح','Success criterion')+' '+(i+1));r.querySelector('[data-success-level]').setAttribute('aria-label',tr('حالة تحقق المعيار','Criterion achievement')+' '+(i+1));r.querySelector('[data-success-remove]').setAttribute('aria-label',tr('حذف المعيار','Remove criterion')+' '+(i+1));r.querySelector('[data-success-remove]').disabled=rows.length<=1;});box.querySelector('[data-success-add]').disabled=rows.length>=MAX;}
+ function replaceRows(box,criteria,levels=[]){box.querySelector('.assessment-criteria').innerHTML=criteria.slice(0,MAX).map((x,i)=>row(x,levels[i],i)).join('');renumber(box);}
+ function textSummary(x,s){const c=x.context,labels=scales();return [s.name,tr('بطاقة تقويم معايير النجاح','Success-criteria assessment'),c.topic&&tr('موضوع الدرس: ','Lesson topic: ')+c.topic,c.objective&&tr('هدف التعلم: ','Learning objective: ')+c.objective,c.product&&tr('دليل التحقق: ','Expected evidence: ')+c.product,...x.criteria.map((v,i)=>`${i+1}. ${v}: ${labels[x.levels[i]]||labels[0]}`),x.note&&tr('ملاحظة: ','Note: ')+x.note,tr('تقويم تكويني إرشادي قابل للتكييف.','Formative guidance; adapt to the lesson.')].filter(Boolean).join('\n')}
+ async function copyText(value){if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(value);return true}catch{}}const ta=document.createElement('textarea');ta.value=value;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch{}ta.remove();return ok}
+ document.addEventListener('input',event=>{if(!event.target.matches('[data-success-criterion]'))return;event.target.closest('[data-success-row]')?.querySelector('[data-success-level]')&&(event.target.closest('[data-success-row]').querySelector('[data-success-level]').value='0');});
  document.addEventListener('click',async event=>{
-  const btn=event.target.closest('button[data-success-save],button[data-success-copy],button[data-success-clear]');if(!btn)return;
-  const box=btn.closest('[data-success-id]');if(!box)return;
-  const status=box.querySelector('[data-success-status]');
-  if(btn.hasAttribute('data-success-save')){
-    const x=capture(box);if(!x)return;
-    try{const all=getAll();all[String(x.id)]=x;localStorage.setItem(KEY,JSON.stringify(all));status.textContent=en()?'Saved on this device.':'✓ حُفظت بطاقة التقويم على هذا الجهاز.'}
-    catch{status.textContent=en()?'Storage is unavailable; use Copy assessment instead.':'تعذر الحفظ؛ يمكنك نسخ ملخص التقويم بدلًا من ذلك.'}
-  }else if(btn.hasAttribute('data-success-copy')){
-    const ok=await copyText(textSummary(box));status.textContent=ok?(en()?'Assessment copied.':'✓ نُسخ ملخص التقويم.'):(en()?'Copy is unavailable in this browser.':'تعذّر النسخ تلقائيًا في هذا المتصفح.');
-  }else if(btn.hasAttribute('data-success-clear')){
-    box.querySelectorAll('[data-success-level]').forEach(x=>x.value='0');const n=box.querySelector('[data-success-note]');if(n)n.value='';status.textContent=en()?'Choices cleared but saved data remains until you save again.':'مُسحت الاختيارات الظاهرة فقط؛ تظل النسخة المحفوظة حتى تحفظ مجددًا.';
-  }
+   const btn=event.target.closest('button');if(!btn)return;const box=btn.closest('[data-success-id]');if(!box)return;const s=find(box.dataset.successId),status=box.querySelector('[data-success-status]');if(!s)return;
+   if(btn.hasAttribute('data-success-generate')){replaceRows(box,suggest(s,context(box)));status.textContent=tr('تم اقتراح معايير مرتبطة ببيانات الدرس والاستراتيجية. راجعها وعدّلها قبل التقويم.','Criteria suggested from the lesson and strategy. Review and edit them before assessing.');}
+   else if(btn.hasAttribute('data-success-planner')){const objective=document.getElementById('lessonObjective')?.value?.trim(),topic=document.getElementById('lessonTitle')?.value?.trim();if(!objective&&!topic){status.textContent=tr('لم يُدخل هدف أو عنوان في مخطط الدرس بعد. يمكنك كتابته هنا.','No objective or title has been entered in the lesson planner. You can type it here.');return;}if(objective)box.querySelector('[data-success-objective]').value=objective;if(topic)box.querySelector('[data-success-topic]').value=topic;replaceRows(box,suggest(s,context(box)));status.textContent=tr('استُوردت بيانات مخطط الدرس؛ راجع المعايير المقترحة.','Lesson-planner details imported; review the suggestions.');}
+   else if(btn.hasAttribute('data-success-example')){const criteria=s.qualityGuide?.success;if(!Array.isArray(criteria)||!criteria.length){status.textContent=tr('لا توجد معايير للمثال.','No example criteria available.');return;}const ex=s.visual?.example||{};box.querySelector('[data-success-topic]').value=clean(ex.topic).slice(0,160);box.querySelector('[data-success-objective]').value='';box.querySelector('[data-success-product]').value=clean(ex.outcome).slice(0,200);replaceRows(box,criteria);status.textContent=tr('تم اختيار معايير المثال التوضيحي بناءً على طلبك.','Illustrative example criteria selected on request.');}
+   else if(btn.hasAttribute('data-success-legacy')){const x=read(OLD)[String(s.id)];if(!x?.criteria?.length)return;replaceRows(box,x.criteria,x.levels);box.querySelector('[data-success-note]').value=x.note||'';status.textContent=tr('تم استرجاع البطاقة السابقة دون حذفها. عدّلها واحفظ عند الحاجة.','Previous assessment restored without deleting it. Edit and save if needed.');}
+   else if(btn.hasAttribute('data-success-add')){const rows=box.querySelectorAll('[data-success-row]');if(rows.length>=MAX)return;box.querySelector('.assessment-criteria').insertAdjacentHTML('beforeend',row('',0,rows.length));renumber(box);box.querySelector('[data-success-row]:last-child textarea').focus();}
+   else if(btn.hasAttribute('data-success-remove')){if(box.querySelectorAll('[data-success-row]').length<=1)return;btn.closest('[data-success-row]').remove();renumber(box);}
+   else if(btn.hasAttribute('data-success-clear')){box.querySelectorAll('[data-success-level]').forEach(x=>x.value='0');box.querySelector('[data-success-note]').value='';status.textContent=tr('مُسحت حالات التحقق والملاحظة الظاهرة؛ بقيت المعايير والنسخة المحفوظة.','Visible ratings and note cleared; criteria and saved assessment are retained.');}
+   else if(btn.hasAttribute('data-success-save')||btn.hasAttribute('data-success-copy')){const x=capture(box);if(!x?.criteria.length){status.textContent=tr('أضف معيار نجاح واحدًا على الأقل.','Add at least one success criterion.');return;}
+     if(btn.hasAttribute('data-success-save')){try{const all=read(KEY);all[keyFor(x.id)]=x;localStorage.setItem(KEY,JSON.stringify(all));status.textContent=tr('✓ حُفظت بيانات الدرس والمعايير وحالات التحقق على هذا الجهاز.','Saved lesson details, criteria and achievement statuses on this device.')}catch{status.textContent=tr('تعذر الحفظ؛ يمكنك نسخ ملخص التقويم.','Storage unavailable; copy the assessment instead.');}}
+     else {const ok=await copyText(textSummary(x,s));status.textContent=ok?tr('✓ نُسخ ملخص التقويم.','Assessment copied.'):tr('تعذّر النسخ تلقائيًا.','Copy unavailable.');}
+   }
  });
- window.BOUSALA_TEACHING={renderAssessment,getSavedAssessments:records};
+ window.BOUSALA_TEACHING={renderAssessment,getSavedAssessments:()=>read(KEY),suggestCriteria:suggest};
 })();

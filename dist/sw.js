@@ -3,10 +3,11 @@
  * User-generated lesson plans are stored separately in localStorage and NEVER cached here.
  */
 'use strict';
-const VERSION='9.2.4-final-book-editions-20261213';
+const VERSION='9.2.4-final-book-reader-20261213';
 const CACHE_PREFIX='al101-app-shell-';
 const CACHE_NAME=`${CACHE_PREFIX}v${VERSION}`;
 const CORE=[
+ './book-reader.css','./book-reader.mjs','./book-reader-pdf.mjs','./book-reader-worker.mjs',
  './design-refinement.css','./vendor/qrcode.min.js','./qr-code.js',
   './','./index.html','./index-ar.html','./index-en.html','./language-boot-ar.js','./language-boot-en.js','./style.css', './website.css','./atelier.css','./app.js','./oman-lesson-planner.js','./oman-lesson-planner.css','./language-boot.js','./english-strategies.js','./english-content-polish.js','./pedagogy-review.js','./search-directory.js','./strategy-directory.css','./strategy-advisor.js','./teaching-tools.js','./teaching-tools.css','./english-diagrams.js','./english-ui-map.js','./language-ui.js','./english.css','./manifest-en.webmanifest','./booklet-en.html','./booklet-ar.html','./visuals.js','./new-visuals.js',
   './data.js','./v63-data.js','./v63.js','./v63.css','./v64.js','./v64.css','./v8-unified.css','./vision.css','./qa-polish.css','./ui-polish.css','./feature.js','./assets/strategy-universe.webp','./manifest.webmanifest','./booklet.html','./credits-v646.css','./qr-gallery.html','./qr-gallery-en.html',
@@ -84,15 +85,16 @@ async function consistentShellNavigation(request,event){
   // Cache-first for a controlled client avoids loading a new HTML shell with old cached JS/CSS.
   // The page checks for a new service worker and invites the user to activate the complete update.
   const cached=await caches.match(key);
-  if(cached)return cached;
+  if(cached&&!pagePath.startsWith('./booklet'))return cached;
   try{
-    const response=await fetch(request);
+    const response=await fetch(request,{cache:'no-cache'});
     if(response.ok){
       const copy=response.clone();
       event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.put(key,copy)).catch(()=>{}));
     }
     return response;
   }catch{
+    if(cached)return cached;
     return new Response('التطبيق غير متاح دون إنترنت قبل التحميل الأول. افتحه عند توفر الشبكة.',{
       status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}
     });
@@ -100,7 +102,7 @@ async function consistentShellNavigation(request,event){
 }
 self.addEventListener('fetch',event=>{
   const request=event.request;
-  if(request.method!=='GET')return;
+  if(request.method!=='GET'||request.headers.has('Range'))return;
   const url=new URL(request.url);
   if(url.origin!==self.location.origin||!url.pathname.startsWith(ROOT.pathname))return;
   if(request.mode==='navigate'){

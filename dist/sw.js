@@ -3,7 +3,7 @@
  * User-generated lesson plans are stored separately in localStorage and NEVER cached here.
  */
 'use strict';
-const VERSION='9.2.5-adaptable-success-criteria-20261213';
+const VERSION='9.2.6-lesson-guidance-20261213';
 const CACHE_PREFIX='al101-app-shell-';
 const CACHE_NAME=`${CACHE_PREFIX}v${VERSION}`;
 const CORE=[

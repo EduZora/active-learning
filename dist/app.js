@@ -622,38 +622,47 @@
     </section>`;
   }
 
-  function buildEvaluationPanel(strategy) {
-    const ex = strategy.visual?.example || {};
-    const outcome = ex.outcome ? String(ex.outcome) : 'استجابة توضح فهم الفكرة الأساسية.';
-    return `<section class="panel evaluation-panel" aria-label="التقويم والتمايز">
-      <div class="panel-head"><div><h3>كيف أتحقق من التعلم؟</h3><p>مؤشرات سريعة يقترحها التطبيق بعد تنفيذ النشاط.</p></div></div>
-      <div class="evaluation-grid">
-        <div><strong>✅ دليل تحقق مقترح</strong><p>${escapeHTML(outcome)}</p></div>
-        <div><strong>🗣 التقويم</strong><p>${escapeHTML(strategy.assessment || 'ما الفكرة التي تعلمتها وما الدليل؟')}</p></div>
-        <div><strong>🧩 التكييف للفروق الفردية</strong><p>${escapeHTML(strategy.adaptation || 'نوّع مستوى الدعم وطريقة الاستجابة')}</p></div>
-      </div>
-      <p class="evaluation-note">هذه أفكار مساندة للمعلم، تُكيّف وفق الهدف والصف والأدلة المتاحة.</p>
-    </section>`;
+  function lessonPanels(s,card){
+    const t=(a,b)=>window.BOUSALA_LANG==='en'?b:a;
+    const tool=window.BOUSALA_TEACHING;
+    const saved=tool.getSavedAssessments()[(window.BOUSALA_LANG==='en'?'en':'ar')+':'+s.id];
+    const field=k=>card?card.querySelector('[data-success-'+k+']').value.trim():saved?.context?.[k]||'';
+    const objective=field('objective'),topic=field('topic'),product=field('product');
+    const criteria=card?[...card.querySelectorAll('[data-success-criterion]')].map(x=>x.value.trim()).filter(Boolean):saved?.criteria||tool.suggestCriteria(s);
+    const stages=(s.steps||[]).map(x=>Array.isArray(x)?x[0]:x.title).filter(Boolean);
+    const goal=objective||topic||t('هدف الدرس','the lesson objective');
+    const proof=product||t('إجابة فردية قصيرة أو أداء عملي يوضح الفهم','a short individual response or demonstration of understanding');
+    const item=(label,value)=>'<div><strong>'+label+'</strong>'+(Array.isArray(value)?'<ul>'+value.map(v=>'<li>'+escapeHTML(v)+'</li>').join('')+'</ul>':'<p>'+escapeHTML(value)+'</p>')+'</div>';
+    const panel=(title,items)=>'<section class="panel evaluation-panel" data-lesson-panel aria-label="'+title+'"><div class="panel-head"><div><h3>'+title+'</h3><p>'+escapeHTML([topic,objective].filter(Boolean).join(' — ')||t('خصّص الإرشادات من بطاقة تقويم معايير النجاح أدناه.','Personalise this guidance in the assessment card below.'))+'</p></div></div><div class="evaluation-grid">'+items.join('')+'</div><button type="button" class="btn secondary" data-customize-lesson>'+t('تخصيص الدرس والمعايير','Customise lesson and criteria')+'</button></section>';
+    const process=tool.suggestCriteria(s).at(-2);
+    return panel(t('كيف أتحقق من التعلم؟','How do I check learning?'),[
+      item(t('دليل التحقق','Evidence'),t('اطلب من كل متعلم تقديم دليل مرتبط بالهدف: ','Ask each learner for evidence aligned with the objective: ')+proof),
+      item(t('التقويم','Assessment'),t('اسأل: أي جزء من عملك يبيّن تحقق الهدف «','Ask: Which part of your work demonstrates “')+goal+t('»؟ طابق الدليل مع كل معيار في البطاقة، ثم اطلب تحسين نقطة واحدة.','”? Check the evidence against each criterion, then ask for one improvement.')),
+      item(t('التكييف للفروق الفردية','Differentiation'),t('قدّم لمن يحتاج الدعم قائمة خطوات لإعداد الناتج المطلوب، ثم اسحبها تدريجيًا. حافظ على معيار النجاح نفسه واطلب أداءً مستقلًا.','Offer a checklist for producing the required evidence. Gradually remove it and check independent performance against the same criteria.'))
+    ])+panel(t('كيف أستخدم الاستراتيجية بفاعلية؟','Put the strategy into practice'),[
+      item(t('متى تستخدم؟','When to use it'),t('اختر «','Choose “')+s.name+t('» عندما يتطلب الهدف هذا الأداء: ','” when the objective calls for this performance: ')+process),
+      item(t('معايير النجاح','Success criteria'),criteria.length?criteria:[t('أضف معيارًا في البطاقة.','Add a criterion to the card.')]),
+      item(t('ما الذي ألاحظه؟','What to observe'),[stages.join(t(' ← ',' → ')),t('هل يوضح كل متعلم كيف توصّل إلى الناتج المطلوب؟ ','Can each learner explain how they produced the required evidence? ')+proof].filter(Boolean)),
+      item(t('أخطاء ينبغي تجنبها','Pitfalls to avoid'),t('لا تعتبر إتمام الخطوات دليلًا كافيًا على الفهم. تحقّق من أداء كل متعلم قبل تسجيل تحقق المعيار.','Do not equate completing the steps with understanding. Check each learner’s work before marking a criterion as met.')),
+      item(t('إثراء','Extension'),t('غيّر أحد معطيات المهمة واطلب تطبيق الهدف «','Change one condition and ask learners to apply “')+goal+t('» في الموقف الجديد وتبرير ما تغيّر في الناتج.','” in the new situation and justify any changes to the result.'))
+    ]);
   }
-
-  function buildQualityGuidePanel(strategy) {
-    const guide = strategy.qualityGuide;
-    if (!guide) return '';
-    const en=window.BOUSALA_LANG==='en';
-    const list=items=>`<ul>${(items||[]).map(item=>`<li>${escapeHTML(item)}</li>`).join('')}</ul>`;
-    return `<section class="panel evaluation-panel" aria-label="${en?'Classroom guidance for teachers':'إرشادات تطبيقية للمعلم'}">
-      <div class="panel-head"><div><h3>${en?'Put the strategy into practice':'كيف أستخدم الاستراتيجية بفاعلية؟'}</h3>
-        <p>${en?'Draft guidance derived from the strategy steps and example. Check accuracy and adapt to the lesson and learners.':'إرشادات تربوية مقترحة انطلاقًا من خطوات الاستراتيجية ومثالها، تُراجع وتُكيّف وفق المنهج والمتعلمين.'}</p></div></div>
-      <div class="evaluation-grid">
-        <div><strong>${en?'When to use it':'متى تستخدم؟'}</strong><p>${escapeHTML(guide.when)}</p></div>
-        <div><strong>${en?'Success criteria':'معايير النجاح'}</strong>${list(guide.success)}</div>
-        <div><strong>${en?'What to watch for':'ما الذي ألاحظه؟'}</strong>${list(guide.watch)}</div>
-        <div><strong>${en?'Avoid these pitfalls':'أخطاء ينبغي تجنبها'}</strong><p>${escapeHTML(guide.avoid)}</p></div>
-        <div><strong>${en?'Extension':'إثراء'}</strong><p>${escapeHTML(guide.extension)}</p></div>
-      </div>
-    </section>`;
+  function refreshLesson(card){
+    const s=DATA.find(x=>x.id===Number(card.dataset.successId));
+    const panels=card.parentElement?.querySelectorAll('[data-lesson-panel]');
+    if(!s||panels?.length!==2)return;
+    const template=document.createElement('template');template.innerHTML=lessonPanels(s,card);
+    panels.forEach((p,i)=>{p.querySelector('.panel-head p').textContent=template.content.children[i].querySelector('.panel-head p').textContent;p.querySelector('.evaluation-grid').innerHTML=template.content.children[i].querySelector('.evaluation-grid').innerHTML;});
   }
-
+  document.addEventListener('input',e=>{
+    const card=e.target.closest('[data-success-id]');
+    if(card&&e.target.matches('[data-success-criterion],[data-success-topic],[data-success-objective],[data-success-product]'))refreshLesson(card);
+  });
+  document.addEventListener('click',e=>{
+    const btn=e.target.closest('button');if(!btn)return;
+    if(btn.matches('[data-customize-lesson]')){btn.closest('[data-lesson-panel]').parentElement.querySelector('[data-success-objective]')?.focus();return;}
+    const card=btn.closest('[data-success-id]');if(card)setTimeout(()=>refreshLesson(card),0);
+  },true);
   function strategyURL(id) {
     const url=new URL(location.href);
     url.searchParams.set('strategy',String(id));url.hash='';return url.href;
@@ -741,8 +750,7 @@
 
       ${classroomExample(strategy)}
       ${buildPedagogyPanel(strategy)}
-      ${buildEvaluationPanel(strategy)}
-      ${buildQualityGuidePanel(strategy)}
+      ${lessonPanels(strategy)}
       ${window.BOUSALA_TEACHING?.renderAssessment(strategy) || ''}
       ${window.AL101_V63?.renderGuide(strategy)||''}
       <section class="readiness-panel panel" aria-labelledby="readinessTitle"><h3 id="readinessTitle">بطاقة جاهزية الاستراتيجية للتطبيق</h3><p>تحقّق من أربع نقاط قبل بدء الحصة. هذه قائمة إرشادية وليست حكمًا على جاهزية الطلاب.</p>

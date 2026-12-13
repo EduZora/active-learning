@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en" dir="ltr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123d50"><title>Active Learning Compass — Final edition</title><link rel="stylesheet" href="book-reader.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123d50"><title>Active Learning Compass — Final edition</title><link rel="stylesheet" href="book-reader.css?v=continuous-20261213"></head>
 <body data-pdf="booklet-en.pdf" data-lang="en">
 <header class="top"><div class="brand"><strong>Active Learning Compass</strong><small>Final edition</small></div>
-<nav><a href="index-en.html">Back to app</a><a href="booklet-ar.html" lang="ar">العربية</a><a href="booklet-en.pdf" target="_blank" rel="noopener">Open PDF</a><a class="primary" href="booklet-en.pdf" download>Download PDF</a></nav></header>
-<div class="toolbar"><button id="prev" disabled>Previous</button><label for="page">Page</label><input id="page" type="number" inputmode="numeric" min="1" value="1" disabled aria-label="Page"><span id="count">/ —</span><button id="next" disabled>Next</button><span class="separator"></span><button id="minus" aria-label="Zoom out" disabled>−</button><button id="fit" disabled>Fit width</button><button id="plus" aria-label="Zoom in" disabled>+</button></div>
-<main id="scroll"><div id="status" role="status">Opening the final edition…</div><div id="sheet" hidden><canvas id="canvas" aria-label="Page"></canvas><div id="links"></div></div></main>
+<nav aria-label="Book links"><a href="index-en.html">Back to app</a><a href="booklet-ar.html" lang="ar">العربية</a><a href="booklet-en.pdf" target="_blank" rel="noopener">Open PDF</a><a class="primary" href="booklet-en.pdf" download>Download Book PDF</a></nav></header>
+<form class="toolbar" id="page-form"><label for="page">Page</label><input id="page" type="number" inputmode="numeric" min="1" value="1" disabled aria-label="Page"><span id="count">/ —</span><button id="go" type="submit" disabled>Go</button><span class="separator"></span><button id="minus" type="button" aria-label="Zoom out" disabled>−</button><button id="fit" type="button" disabled>Fit width</button><button id="plus" type="button" aria-label="Zoom in" disabled>+</button></form>
+<main id="scroll"><div id="status" role="status">Opening the final edition…</div><div id="pages" aria-label="Page"></div></main>
 <noscript><p><a href="booklet-en.pdf">Open PDF</a></p></noscript>
-<script type="module" src="book-reader.mjs"></script>
+<script type="module" src="book-reader.mjs?v=continuous-20261213"></script>
 </body></html>

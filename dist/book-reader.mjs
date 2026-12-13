@@ -1,43 +1,29 @@
 import * as pdfjs from './book-reader-pdf.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc='./book-reader-worker.mjs';
 const $=id=>document.getElementById(id), ar=document.body.dataset.lang==='ar';
-const source=document.body.dataset.pdf, status=$('status'), sheet=$('sheet'), scroll=$('scroll'), canvas=$('canvas'), links=$('links');
-let documentPDF, pageNo=1, zoom=1, task, sequence=0, prevWidth=0;
-const all=['prev','next','minus','plus','fit','page'];
-function buttons(){for(const id of all) $(id).disabled=!documentPDF; if(documentPDF){$('prev').disabled=pageNo===1;$('next').disabled=pageNo===documentPDF.numPages;$('minus').disabled=zoom<=.65;$('plus').disabled=zoom>=3;}}
-function showStatus(message){status.textContent=message;status.hidden=false;}
-function failed(error){console.error(error);showStatus(ar?'تعذر العرض داخل التطبيق. استخدم زر فتح PDF أعلى الصفحة.':'Unable to display the book in the app. Use Open PDF above.');}
-async function gotoDest(dest){try{let d=typeof dest==='string'?await documentPDF.getDestination(dest):dest;if(!d)return;let n=typeof d[0]==='number'?d[0]+1:(await documentPDF.getPageIndex(d[0]))+1;await show(n,true);}catch(e){console.error(e);}}
-async function show(number, reset=false){
- if(!documentPDF)return;
- const current=++sequence;pageNo=Math.max(1,Math.min(documentPDF.numPages,Math.floor(Number(number)||1)));$('page').value=pageNo;buttons();
- if(task){task.cancel();try{await task.promise;}catch{}}
- const page=await documentPDF.getPage(pageNo);if(current!==sequence)return;
- const original=page.getViewport({scale:1});
- const available=Math.max(120,scroll.clientWidth-(innerWidth<=600?16:32));
- const cssScale=Math.min(1.6,available/original.width)*zoom, viewport=page.getViewport({scale:cssScale});
- const ratio=Math.min(devicePixelRatio||1,2.5,Math.sqrt(15000000/(viewport.width*viewport.height)));
- const view=page.getViewport({scale:cssScale*ratio});
- canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);canvas.style.width=viewport.width+'px';canvas.style.height=viewport.height+'px';
- links.replaceChildren();sheet.hidden=false;
- task=page.render({canvas,viewport:view});
- try{await task.promise;}catch(e){if(e.name!=='RenderingCancelledException')failed(e);return;}if(current!==sequence)return;
- status.hidden=true;if(reset)scroll.scrollTo({top:0,left:0});
- const annotation=await page.getAnnotations({intent:'display'});if(current!==sequence)return;
- for(const item of annotation){if(item.subtype!=='Link'||!item.rect||(!item.url&&!item.dest))continue;
- const r=viewport.convertToViewportRectangle(item.rect), a=document.createElement('a');
- a.style.left=Math.min(r[0],r[2])+'px';a.style.top=Math.min(r[1],r[3])+'px';a.style.width=Math.abs(r[2]-r[0])+'px';a.style.height=Math.abs(r[3]-r[1])+'px';
- if(item.url&&/^https?:\/\//i.test(item.url)){a.href=item.url;a.target='_blank';a.rel='noopener';a.title=ar?'فتح الاستراتيجية أو المصدر':'Open strategy or source';}
- else if(item.dest){a.href='#page';a.title=ar?'انتقال داخل الكتاب':'Navigate within book';a.onclick=e=>{e.preventDefault();gotoDest(item.dest);};}
- else continue;
- a.setAttribute('aria-label',a.title);links.append(a);
- }
+const source=document.body.dataset.pdf,status=$('status'),scroll=$('scroll'),pagesRoot=$('pages'),field=$('page');
+const controls=['go','minus','plus','fit','page'], sheets=[];
+let pdf, ratio=1.415, width=0, zoom=1, active=1, epoch=0, pumpRunning=false, raf=0, queue=[];
+function buttons(){for(const id of controls)$(id).disabled=!pdf;if(pdf){$('minus').disabled=zoom<=.65;$('plus').disabled=zoom>=3;}}
+function failure(error){console.error(error);status.textContent=ar?'تعذر العرض داخل التطبيق. استخدم زر تحميل الكتاب أو فتح PDF أعلاه.':'Unable to display the book. Use Download Book PDF or Open PDF above.';status.hidden=false;}
+function centerPage(){const root=scroll.getBoundingClientRect();const midpoint=root.top+Math.min(root.height*.28,180);let lo=0,hi=sheets.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(sheets[mid].el.getBoundingClientRect().bottom<midpoint)lo=mid+1;else hi=mid;}return lo+1;}
+function cancel(s){s.job?.cancel();s.job=null;s.token++;if(s.canvas){s.canvas.width=0;s.canvas.height=0;s.canvas.remove();s.canvas=null;}s.links.replaceChildren();s.el.classList.remove('rendered');s.rendered=false;s.busy=false;}
+function jump(number){if(!pdf)return;const n=Math.max(1,Math.min(sheets.length,Math.floor(Number(number)||1)));active=n;field.value=n;const target=sheets[n-1].el;scroll.scrollTop+=target.getBoundingClientRect().top-scroll.getBoundingClientRect().top-(innerWidth<=650?8:18);schedule();}
+async function follow(dest){try{const d=typeof dest==='string'?await pdf.getDestination(dest):dest;if(!d)return;const n=typeof d[0]==='number'?d[0]+1:(await pdf.getPageIndex(d[0]))+1;jump(n);}catch(e){console.error(e);}}
+function linkLayer(s,annotations,viewport){s.links.replaceChildren();for(const item of annotations){if(item.subtype!=='Link'||!item.rect||(!item.url&&!item.dest))continue;const r=viewport.convertToViewportRectangle(item.rect),a=document.createElement('a');a.style.left=Math.min(r[0],r[2])+'px';a.style.top=Math.min(r[1],r[3])+'px';a.style.width=Math.abs(r[2]-r[0])+'px';a.style.height=Math.abs(r[3]-r[1])+'px';if(item.url&&/^https?:\/\//i.test(item.url)){a.href=item.url;a.target='_blank';a.rel='noopener';a.title=ar?'فتح الاستراتيجية أو المصدر':'Open strategy or source';}else if(item.dest){a.href='#page';a.title=ar?'انتقال داخل الكتاب':'Navigate within book';a.onclick=e=>{e.preventDefault();follow(item.dest);};}else continue;a.setAttribute('aria-label',a.title);s.links.append(a);}}
+async function render(s){if(s.rendered||s.busy)return;s.busy=true;const ticket=++s.token,currentEpoch=epoch;let localCanvas;
+ try{const page=await pdf.getPage(s.number);if(ticket!==s.token||currentEpoch!==epoch)return;const base=page.getViewport({scale:1}),viewport=page.getViewport({scale:width/base.width});const pixelRatio=Math.min(devicePixelRatio||1,2,Math.sqrt(7000000/(viewport.width*viewport.height)));const high=page.getViewport({scale:width/base.width*pixelRatio});
+ localCanvas=document.createElement('canvas');localCanvas.width=Math.ceil(high.width);localCanvas.height=Math.ceil(high.height);localCanvas.setAttribute('aria-label',(ar?'الصفحة ':'Page ')+s.number);
+ const job=page.render({canvas:localCanvas,viewport:high});s.job=job;await job.promise;if(ticket!==s.token||currentEpoch!==epoch){localCanvas.width=0;localCanvas.height=0;return;}
+ s.canvas=localCanvas;s.el.insertBefore(localCanvas,s.links);s.el.classList.add('rendered');s.rendered=true;const annotations=await page.getAnnotations({intent:'display'});if(ticket===s.token&&currentEpoch===epoch)linkLayer(s,annotations,viewport);
+ }catch(e){if(e.name!=='RenderingCancelledException'){console.error(e);if(ticket===s.token)s.placeholder.textContent=ar?'تعذر عرض الصفحة؛ أعد التمرير إليها.':'Page unavailable; scroll back to retry.';}}
+ finally{if(ticket===s.token){s.busy=false;s.job=null;}}
 }
-$('prev').onclick=()=>show(pageNo-1,true).catch(failed);$('next').onclick=()=>show(pageNo+1,true).catch(failed);
-$('page').addEventListener('change',()=>show($('page').value,true).catch(failed));
-$('minus').onclick=()=>{zoom=Math.max(.65,zoom/1.25);show(pageNo).catch(failed);};
-$('plus').onclick=()=>{zoom=Math.min(3,zoom*1.25);show(pageNo).catch(failed);};
-$('fit').onclick=()=>{zoom=1;show(pageNo).catch(failed);};
-document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||!documentPDF)return;if(e.key==='PageDown'||e.key===(ar?'ArrowLeft':'ArrowRight')){e.preventDefault();show(pageNo+1,true).catch(failed);}else if(e.key==='PageUp'||e.key===(ar?'ArrowRight':'ArrowLeft')){e.preventDefault();show(pageNo-1,true).catch(failed);}});
-new ResizeObserver(()=>{let w=scroll.clientWidth;if(Math.abs(w-prevWidth)<2)return;prevWidth=w;if(documentPDF)show(pageNo).catch(failed);}).observe(scroll);
-try{documentPDF=await pdfjs.getDocument({url:source,disableRange:true,disableStream:true,isEvalSupported:false,useWasm:false}).promise;$('count').textContent='/ '+documentPDF.numPages;$('page').max=documentPDF.numPages;buttons();await show(1,true);}catch(e){failed(e);}
+async function pump(){if(pumpRunning)return;pumpRunning=true;try{while(queue.length){const s=queue.shift();if(!s.rendered&&!s.busy)await render(s);}}finally{pumpRunning=false;}}
+function refresh(){raf=0;if(!pdf||!sheets.length)return;const root=scroll.getBoundingClientRect(),lo=root.top-root.height*.9,hi=root.bottom+root.height*.9;active=centerPage();if(document.activeElement!==field)field.value=active;const visible=[];for(const s of sheets){const r=s.el.getBoundingClientRect();if(r.bottom>=lo&&r.top<=hi){if(!s.rendered&&!s.busy)visible.push(s);}else if((s.rendered||s.busy)&&(r.bottom<root.top-root.height*3||r.top>root.bottom+root.height*3))cancel(s);}queue=visible.sort((a,b)=>Math.abs(a.number-active)-Math.abs(b.number-active));pump();}
+function schedule(){if(!raf)raf=requestAnimationFrame(refresh);}
+function layout(preserve=true){const n=preserve?active:1,available=Math.max(120,scroll.clientWidth-(innerWidth<=650?16:32));const nextWidth=Math.round(Math.min(840,available)*zoom);if(nextWidth===width){schedule();return;}width=nextWidth;epoch++;queue=[];for(const s of sheets){cancel(s);s.el.style.width=width+'px';s.el.style.height=Math.round(width*ratio)+'px';}jump(n);}
+scroll.addEventListener('scroll',schedule,{passive:true});new ResizeObserver(()=>{if(pdf)layout();}).observe(scroll);
+$('page-form').addEventListener('submit',e=>{e.preventDefault();jump(field.value);field.blur();});field.addEventListener('change',()=>jump(field.value));
+$('minus').onclick=()=>{zoom=Math.max(.65,zoom/1.25);buttons();layout();};$('plus').onclick=()=>{zoom=Math.min(3,zoom*1.25);buttons();layout();};$('fit').onclick=()=>{zoom=1;buttons();layout();};
+try{pdf=await pdfjs.getDocument({url:source,disableRange:true,disableStream:true,isEvalSupported:false,useWasm:false}).promise;const p=await pdf.getPage(1),v=p.getViewport({scale:1});ratio=v.height/v.width;const fragment=document.createDocumentFragment();for(let i=1;i<=pdf.numPages;i++){const el=document.createElement('section');el.className='sheet';el.id='p-'+i;el.setAttribute('aria-label',(ar?'الصفحة ':'Page ')+i);const placeholder=document.createElement('div');placeholder.className='page-placeholder';placeholder.textContent=(ar?'الصفحة ':'Page ')+i;const links=document.createElement('div');links.className='page-links';el.append(placeholder,links);fragment.append(el);sheets.push({number:i,el,links,placeholder,token:0,rendered:false,busy:false,canvas:null,job:null});}pagesRoot.append(fragment);$('count').textContent='/ '+pdf.numPages;field.max=pdf.numPages;buttons();status.hidden=true;layout(false);}catch(e){failure(e);}

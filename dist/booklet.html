@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123d50"><title>بوصلة التعلم النشط — النسخة النهائية</title><link rel="stylesheet" href="book-reader.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123d50"><title>بوصلة التعلم النشط — النسخة النهائية</title><link rel="stylesheet" href="book-reader.css?v=continuous-20261213"></head>
 <body data-pdf="booklet-ar.pdf" data-lang="ar">
 <header class="top"><div class="brand"><strong>بوصلة التعلم النشط</strong><small>النسخة النهائية</small></div>
-<nav><a href="index-ar.html">العودة للتطبيق</a><a href="booklet-en.html" lang="en">English</a><a href="booklet-ar.pdf" target="_blank" rel="noopener">فتح PDF</a><a class="primary" href="booklet-ar.pdf" download>تحميل PDF</a></nav></header>
-<div class="toolbar"><button id="prev" disabled>السابق</button><label for="page">الصفحة</label><input id="page" type="number" inputmode="numeric" min="1" value="1" disabled aria-label="الصفحة"><span id="count">/ —</span><button id="next" disabled>التالي</button><span class="separator"></span><button id="minus" aria-label="تصغير" disabled>−</button><button id="fit" disabled>ملاءمة العرض</button><button id="plus" aria-label="تكبير" disabled>+</button></div>
-<main id="scroll"><div id="status" role="status">جاري فتح الكتاب النهائي…</div><div id="sheet" hidden><canvas id="canvas" aria-label="الصفحة"></canvas><div id="links"></div></div></main>
+<nav aria-label="روابط الكتاب"><a href="index-ar.html">العودة للتطبيق</a><a href="booklet-en.html" lang="en">English</a><a href="booklet-ar.pdf" target="_blank" rel="noopener">فتح PDF</a><a class="primary" href="booklet-ar.pdf" download>تحميل الكتاب PDF</a></nav></header>
+<form class="toolbar" id="page-form"><label for="page">الصفحة</label><input id="page" type="number" inputmode="numeric" min="1" value="1" disabled aria-label="الصفحة"><span id="count">/ —</span><button id="go" type="submit" disabled>انتقال</button><span class="separator"></span><button id="minus" type="button" aria-label="تصغير" disabled>−</button><button id="fit" type="button" disabled>ملاءمة العرض</button><button id="plus" type="button" aria-label="تكبير" disabled>+</button></form>
+<main id="scroll"><div id="status" role="status">جاري فتح الكتاب النهائي…</div><div id="pages" aria-label="الصفحة"></div></main>
 <noscript><p><a href="booklet-ar.pdf">فتح PDF</a></p></noscript>
-<script type="module" src="book-reader.mjs"></script>
+<script type="module" src="book-reader.mjs?v=continuous-20261213"></script>
 </body></html>
